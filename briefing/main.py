@@ -25,9 +25,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(os.path.dirname(HERE), "site")
 WORK = os.path.join(os.path.dirname(HERE), "work")
 UA = "Morgenbriefing/1.0 (privat nyhedsoversigt med KI-opsummering; ikke-kommerciel)"
-# Hvis en side blokerer en af disse KI-agenter, respekterer vi det og springer siden over.
-AI_AGENTS = ["GPTBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "anthropic-ai",
-             "CCBot", "PerplexityBot", "Google-Extended", "Meta-ExternalAgent"]
+# Personlige KI-assistenter, der henter en side på en brugers vegne – samme slags brug som dette skript.
+# Blokerer en side dem, springer vi siden helt over.
+PERSONAL_AI = ["ChatGPT-User", "Claude-User", "Perplexity-User", "MistralAI-User"]
+# Crawlere der indsamler tekst til træning af KI-modeller. Blokerer en side dem, bruger vi kun
+# overskrift og teaser fra det offentlige RSS-feed – aldrig hele artiklen.
+TRAINING_AI = ["GPTBot", "ClaudeBot", "anthropic-ai", "CCBot", "Google-Extended",
+               "Meta-ExternalAgent", "PerplexityBot", "Applebot-Extended", "Bytespider"]
 TZ = ZoneInfo("Europe/Copenhagen")
 NOW = dt.datetime.now(TZ)
 UGEDAGE = ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"]
@@ -53,8 +57,9 @@ def clean(s):
 _robots = {}
 
 
-def adgang(url):
-    """(tilladt, grund). Afviser hvis robots.txt blokerer os ELLER KI-agenter."""
+def adgang(url, fuldtekst=False):
+    """(tilladt, grund). Overskrifter: kræver at robots.txt tillader os og personlige KI-assistenter.
+    Hele artikler (fuldtekst=True): kræver desuden at siden ikke har fravalgt KI-træning."""
     p = urllib.parse.urlsplit(url)
     base = f"{p.scheme}://{p.netloc}"
     if base not in _robots:
@@ -73,14 +78,18 @@ def adgang(url):
     rp = _robots[base]
     if not rp.can_fetch(UA, url):
         return False, "robots.txt tillader ikke adgang"
-    for agent in AI_AGENTS:
+    for agent in PERSONAL_AI:
         if not rp.can_fetch(agent, url):
-            return False, "har fravalgt KI (robots.txt)"
+            return False, "har fravalgt KI-assistenter (robots.txt)"
+    if fuldtekst or CFG.get("streng_ki_respekt"):
+        for agent in TRAINING_AI:
+            if not rp.can_fetch(agent, url):
+                return False, "har fravalgt KI (robots.txt)"
     return True, ""
 
 
 # ───────────────────────── RSS ─────────────────────────
-def hent_feed(navn, url, max_timer):
+def hent_feed(navn, url, max_timer, typ="rss"):
     ok, grund = adgang(url)
     if not ok:
         return [], grund
@@ -88,34 +97,56 @@ def hent_feed(navn, url, max_timer):
         r = SESSION.get(url, timeout=20)
         if r.status_code != 200:
             return [], f"HTTP {r.status_code}"
-        f = feedparser.parse(r.content)
     except Exception as e:
         return [], f"fejl: {str(e)[:60]}"
+    if typ == "html":
+        return hent_forside(navn, url, r.text)
+    f = feedparser.parse(r.content)
     if not f.entries:
         return [], "ingen artikler i feedet"
-    items = []
-    for e in f.entries[:30]:
-        t = e.get("published_parsed") or e.get("updated_parsed")
-        if t:
-            when = dt.datetime(*t[:6], tzinfo=dt.timezone.utc)
-            if NOW - when > dt.timedelta(hours=max_timer):
-                continue
+    friske, aeldre = [], []
+    for e in f.entries[:40]:
         titel = clean(e.get("title", ""))
         if not titel:
             continue
-        items.append({"kilde": navn, "titel": titel,
-                      "teaser": clean(e.get("summary", ""))[:350],
-                      "link": e.get("link", "")})
+        it = {"kilde": navn, "titel": titel, "teaser": clean(e.get("summary", ""))[:350],
+              "link": e.get("link", "")}
+        t = e.get("published_parsed") or e.get("updated_parsed")
+        alder = (NOW - dt.datetime(*t[:6], tzinfo=dt.timezone.utc)) if t else dt.timedelta(0)
+        if alder <= dt.timedelta(hours=max_timer):
+            friske.append(it)
+        elif alder <= dt.timedelta(hours=96):
+            aeldre.append(it)
+    items = friske[:15]
+    if len(items) < 3:  # små feeds: tag de nyeste med, selv om de er lidt ældre
+        items += aeldre[: 5 - len(items)]
+    return items, f"{len(items)} nye artikler" if items else "ingen nye artikler"
+
+
+def hent_forside(navn, url, side):
+    """Til sider uden RSS: læs overskrifterne fra forsiden (kun hvis robots.txt tillader det)."""
+    vaert = urllib.parse.urlsplit(url).netloc
+    set_, items = set(), []
+    for href, tekst in re.findall(r'<a\b[^>]*href="([^"#]+)"[^>]*>(.*?)</a>', side, re.S | re.I):
+        titel = clean(tekst)
+        link = urllib.parse.urljoin(url, html.unescape(href))
+        p = urllib.parse.urlsplit(link)
+        if p.netloc != vaert or len(titel) < 28 or len(titel) > 220 or link in set_:
+            continue
+        if p.path.count("/") < 2 and not re.search(r"\d{4,}", p.path):
+            continue
+        set_.add(link)
+        items.append({"kilde": navn, "titel": titel, "teaser": "", "link": link})
         if len(items) >= 15:
             break
-    return items, f"{len(items)} nye artikler" if items else "ingen nye artikler"
+    return items, f"{len(items)} overskrifter fra forsiden" if items else "fandt ingen overskrifter"
 
 
 def hent_artikeltekst(url):
     """Hele artiklen – kun hvis siden tillader det. Betalingsmure respekteres (vi får kun det gratis)."""
     if not url:
         return ""
-    ok, _ = adgang(url)
+    ok, _ = adgang(url, fuldtekst=True)
     if not ok:
         return ""
     try:
@@ -133,13 +164,47 @@ def hent_artikeltekst(url):
 BRUGT_MODEL = set()
 
 
-def chat(messages, max_tokens=8000, temperature=0.4):
+_modelcache = {}
+UDELUK = ["image", "tts", "audio", "live", "embed", "vision", "native", "computer", "robotics",
+          "nano", "gemma", "guard", "whisper", "ocr", "moderation", "transcribe", "veo", "imagen", "aqa"]
+
+
+def modeller_for(p, key):
+    """Faste modeller fra config + aktuelle modeller, som udbyderen selv oplyser (så navneskift ikke knækker noget)."""
+    if p["navn"] in _modelcache:
+        return _modelcache[p["navn"]]
+    liste = list(p.get("modeller") or [])
+    soeg = p.get("soeg") or []
+    if soeg:
+        try:
+            r = requests.get(p["base_url"].rstrip("/") + "/models",
+                             headers={"Authorization": f"Bearer {key}"}, timeout=30)
+            ids = [m.get("id", "").replace("models/", "") for m in r.json().get("data", [])]
+            fundne = [i for i in ids if any(x in i.lower() for x in soeg)
+                      and not any(x in i.lower() for x in UDELUK)]
+
+            def rang(i):
+                v = re.findall(r"(\d+(?:\.\d+)?)", i)
+                ver = float(v[0]) if v else 0.0
+                return (-ver, "lite" in i, "preview" in i or "exp" in i, len(i))
+            fundne.sort(key=rang)
+            liste += [i for i in fundne if i not in liste]
+            log(f"  {p['navn']}: tilgængelige modeller → {', '.join(fundne[:6]) or 'ingen fundet'}")
+        except Exception as e:
+            log(f"  {p['navn']}: kunne ikke hente modelliste ({str(e)[:60]})")
+    _modelcache[p["navn"]] = liste[:8]
+    return _modelcache[p["navn"]]
+
+
+def chat(messages, max_tokens=12000, temperature=0.4):
     fejl = []
     for p in CFG["udbydere"]:
         key = os.environ.get(p["noegle"], "").strip()
         if not key:
             continue
-        for m in p["modeller"]:
+        for m in modeller_for(p, key):
+            if m in DOEDE:
+                continue
             for forsoeg in range(3):
                 try:
                     r = requests.post(
@@ -153,7 +218,9 @@ def chat(messages, max_tokens=8000, temperature=0.4):
                         time.sleep(15 * (forsoeg + 1))
                         continue
                     if r.status_code >= 400:
-                        fejl.append(f"{p['navn']}/{m}: {r.status_code} {r.text[:100]}")
+                        fejl.append(f"{p['navn']}/{m}: {r.status_code} {r.text[:160]}")
+                        if r.status_code in (400, 404):
+                            DOEDE.add(m)
                         break
                     txt = r.json()["choices"][0]["message"].get("content") or ""
                     if len(txt.strip()) < 40:
@@ -164,7 +231,10 @@ def chat(messages, max_tokens=8000, temperature=0.4):
                 except Exception as e:
                     fejl.append(f"{p['navn']}/{m}: {str(e)[:80]}")
                     break
-    raise RuntimeError("Ingen sprogmodel svarede:\n  " + "\n  ".join(fejl[-12:]))
+    raise RuntimeError("Ingen sprogmodel svarede:\n  " + "\n  ".join(f.replace("\n", " ") for f in fejl[-12:]))
+
+
+DOEDE = set()
 
 
 def chat_json(messages, **kw):
@@ -396,7 +466,7 @@ def main():
     for kat, feeds in CFG["feeds"].items():
         pr_kat[kat] = []
         for fd in feeds:
-            items, grund = hent_feed(fd["navn"], fd["url"], max_timer)
+            items, grund = hent_feed(fd["navn"], fd["url"], max_timer, fd.get("type", "rss"))
             status.append((fd["navn"], bool(items), grund))
             log(f"  {'✓' if items else '·'} {fd['navn']}: {grund}")
             pr_kat[kat].extend(items)

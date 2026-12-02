@@ -26,25 +26,33 @@ afsnit:
 #  Du behøver kun én nøgle (Gemini anbefales). Flere = mere robust.
 # ─────────────────────────────────────────────────────────────
 udbydere:
+  # "soeg": skriptet spørger selv udbyderen, hvilke modeller der findes lige nu,
+  # og vælger den nyeste, der matcher. Så knækker det ikke, når modeller skifter navn.
   - navn: Gemini
     base_url: https://generativelanguage.googleapis.com/v1beta/openai
     noegle: GEMINI_API_KEY
-    modeller: [gemini-3-flash, gemini-2.5-flash, gemini-2.5-flash-lite, gemini-2.0-flash]
+    soeg: [flash]
   - navn: Mistral
     base_url: https://api.mistral.ai/v1
     noegle: MISTRAL_API_KEY
-    modeller: [mistral-medium-latest, mistral-small-latest]
+    soeg: [mistral-medium, mistral-large, mistral-small]
   - navn: Groq
     base_url: https://api.groq.com/openai/v1
     noegle: GROQ_API_KEY
-    modeller: [openai/gpt-oss-120b, llama-3.3-70b-versatile]
+    soeg: [gpt-oss-120b, llama-3.3-70b, llama-4]
   - navn: OpenRouter
     base_url: https://openrouter.ai/api/v1
     noegle: OPENROUTER_API_KEY
-    modeller: ["deepseek/deepseek-chat-v3-0324:free", "meta-llama/llama-3.3-70b-instruct:free"]
+    soeg: [":free"]
+
+# KI-hensyn (robots.txt):
+#   false = overskrifter/teasere bruges, medmindre siden blokerer personlige KI-assistenter;
+#           hele artikler kun fra sider, der ikke har fravalgt KI overhovedet.  (standard)
+#   true  = sider, der har fravalgt KI på nogen måde, springes helt over.
+streng_ki_respekt: false
 
 # ─────────────────────────────────────────────────────────────
-#  Nyhedskilder (officielle RSS-feeds).
+#  Nyhedskilder (officielle RSS-feeds; type: html = overskrifter fra forsiden).
 #  Skriptet respekterer hver sides robots.txt – også når en side
 #  har fravalgt KI. Sådanne kilder springes over og vises på siden.
 #  Virker en adresse ikke, kan du rette eller slette den her.
@@ -58,13 +66,12 @@ feeds:
     - { navn: Jyllands-Posten,     url: "https://jyllands-posten.dk/?service=rssfeed" }
     - { navn: Information,         url: "https://www.information.dk/feed" }
     - { navn: Altinget,            url: "https://www.altinget.dk/rss" }
-    - { navn: Kristeligt Dagblad,  url: "https://www.kristeligt-dagblad.dk/rss" }
-    - { navn: TV 2,                url: "https://feeds.tv2.dk/nyheder/rss" }
-    - { navn: KNR,                 url: "https://knr.gl/da/rss.xml" }
-    - { navn: Sermitsiaq.AG,       url: "https://sermitsiaq.ag/rss" }
-    - { navn: Kringvarp Føroya,    url: "https://kvf.fo/rss" }
-    - { navn: Dimmalætting,        url: "https://www.dimma.fo/rss" }
-    - { navn: Sosialurin,          url: "https://www.sosialurin.fo/rss" }
+    - { navn: Kristeligt Dagblad,  url: "https://www.kristeligt-dagblad.dk/danmark", type: html }
+    - { navn: KNR,                 url: "https://knr.gl/da/nyheder", type: html }
+    - { navn: Sermitsiaq.AG,       url: "https://sermitsiaq.ag/", type: html }
+    - { navn: Kringvarp Føroya,    url: "https://kvf.fo/rss/tidindi" }
+    - { navn: Dimmalætting,        url: "https://www.dimma.fo/", type: html }
+    - { navn: Sosialurin,          url: "https://www.sosialurin.fo/", type: html }
   tyskland:
     - { navn: Tagesschau,          url: "https://www.tagesschau.de/index~rss2.xml" }
     - { navn: ZDFheute,            url: "https://www.zdf.de/rss/zdf/nachrichten" }
