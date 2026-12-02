@@ -151,7 +151,7 @@ def hent_artikeltekst(url):
         return ""
     try:
         import trafilatura
-        r = SESSION.get(url, timeout=20)
+        r = SESSION.get(url, timeout=12)
         if r.status_code != 200:
             return ""
         txt = trafilatura.extract(r.text, include_comments=False, include_tables=False) or ""
@@ -196,41 +196,69 @@ def modeller_for(p, key):
     return _modelcache[p["navn"]]
 
 
-def chat(messages, max_tokens=12000, temperature=0.4):
+START = time.time()
+UDEN_EKSTRA = set()
+
+
+def chat(messages, max_tokens=8000, temperature=0.4):
     fejl = []
     for p in CFG["udbydere"]:
         key = os.environ.get(p["noegle"], "").strip()
         if not key:
             continue
-        for m in modeller_for(p, key):
+        for m in modeller_for(p, key)[:4]:
             if m in DOEDE:
                 continue
+            ekstra = {} if m in UDEN_EKSTRA else dict(p.get("ekstra") or {})
             for forsoeg in range(3):
+                t0 = time.time()
                 try:
                     r = requests.post(
                         p["base_url"].rstrip("/") + "/chat/completions",
                         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
                         json={"model": m, "messages": messages, "max_tokens": max_tokens,
-                              "temperature": temperature},
-                        timeout=240)
-                    if r.status_code == 429 or r.status_code >= 500:
-                        fejl.append(f"{p['navn']}/{m}: {r.status_code}")
-                        time.sleep(15 * (forsoeg + 1))
-                        continue
-                    if r.status_code >= 400:
-                        fejl.append(f"{p['navn']}/{m}: {r.status_code} {r.text[:160]}")
-                        if r.status_code in (400, 404):
-                            DOEDE.add(m)
-                        break
-                    txt = r.json()["choices"][0]["message"].get("content") or ""
-                    if len(txt.strip()) < 40:
-                        fejl.append(f"{p['navn']}/{m}: tomt svar")
-                        break
-                    BRUGT_MODEL.add(f"{p['navn']} {m}")
-                    return txt
+                              "temperature": temperature, **ekstra},
+                        timeout=150)
                 except Exception as e:
                     fejl.append(f"{p['navn']}/{m}: {str(e)[:80]}")
+                    log(f"    · {p['navn']}/{m}: {str(e)[:60]}")
                     break
+                sek = int(time.time() - t0)
+                if r.status_code == 429:
+                    fejl.append(f"{p['navn']}/{m}: 429 {r.text[:120]}")
+                    if forsoeg == 0:
+                        vent = min(int((re.findall(r"\d+", r.headers.get("retry-after", "")) or ["20"])[0]), 40)
+                        log(f"    · {p['navn']}/{m}: grænse nået – venter {vent}s")
+                        time.sleep(vent)
+                        continue
+                    log(f"    · {p['navn']}/{m}: stadig grænse – prøver næste model")
+                    break
+                if r.status_code >= 500:
+                    fejl.append(f"{p['navn']}/{m}: {r.status_code}")
+                    log(f"    · {p['navn']}/{m}: serverfejl {r.status_code}")
+                    time.sleep(5)
+                    continue
+                if r.status_code == 400 and ekstra:
+                    UDEN_EKSTRA.add(m)
+                    ekstra = {}
+                    continue
+                if r.status_code >= 400:
+                    fejl.append(f"{p['navn']}/{m}: {r.status_code} {r.text[:160]}")
+                    log(f"    · {p['navn']}/{m}: fejl {r.status_code}")
+                    if r.status_code in (400, 404):
+                        DOEDE.add(m)
+                    break
+                try:
+                    txt = r.json()["choices"][0]["message"].get("content") or ""
+                except Exception:
+                    txt = ""
+                if len(txt.strip()) < 40:
+                    fejl.append(f"{p['navn']}/{m}: tomt svar")
+                    log(f"    · {p['navn']}/{m}: tomt svar ({sek}s)")
+                    break
+                log(f"    ✓ {p['navn']}/{m} ({sek}s, {len(txt.split())} ord)")
+                BRUGT_MODEL.add(f"{p['navn']} {m}")
+                return txt
     raise RuntimeError("Ingen sprogmodel svarede:\n  " + "\n  ".join(f.replace("\n", " ") for f in fejl[-12:]))
 
 
@@ -472,7 +500,11 @@ def main():
             pr_kat[kat].extend(items)
 
     afsnit, brugt = [], []
+    budget = CFG.get("tidsbudget_minutter", 30) * 60
     for noegle, opsaet in CFG["afsnit"].items():
+        if time.time() - START > budget:
+            log(f"Tidsbudget brugt – springer {opsaet['titel']} over")
+            continue
         log(f"Skriver afsnit: {opsaet['titel']} ({len(pr_kat.get(noegle, []))} kandidater)")
         try:
             hist = lav_afsnit(noegle, opsaet, pr_kat.get(noegle, [])[:80], brugt)
@@ -489,6 +521,8 @@ def main():
 
     log("Skriver dagens forskning")
     try:
+        if time.time() - START > budget + 300:
+            raise RuntimeError("tidsbudget brugt")
         forskning = lav_forskning(pr_kat.get("forskning", [])[:40])
     except Exception as e:
         log(f"  ! {e}")

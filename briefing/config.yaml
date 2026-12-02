@@ -32,6 +32,7 @@ udbydere:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai
     noegle: GEMINI_API_KEY
     soeg: [flash]
+    ekstra: { reasoning_effort: low }   # hurtigere svar; fjernes automatisk hvis modellen ikke kan
   - navn: Mistral
     base_url: https://api.mistral.ai/v1
     noegle: MISTRAL_API_KEY
@@ -50,6 +51,9 @@ udbydere:
 #           hele artikler kun fra sider, der ikke har fravalgt KI overhovedet.  (standard)
 #   true  = sider, der har fravalgt KI på nogen måde, springes helt over.
 streng_ki_respekt: false
+
+# Maks. minutter til at skrive teksten (resten af tiden går til lyd og upload)
+tidsbudget_minutter: 30
 
 # ─────────────────────────────────────────────────────────────
 #  Nyhedskilder (officielle RSS-feeds; type: html = overskrifter fra forsiden).
