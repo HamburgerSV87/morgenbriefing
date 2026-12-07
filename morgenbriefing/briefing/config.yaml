@@ -1,0 +1,116 @@
+# ─────────────────────────────────────────────────────────────
+#  Morgenbriefing – indstillinger
+#  Du kan rette alt her direkte på GitHub (blyant-ikonet).
+# ─────────────────────────────────────────────────────────────
+
+# Stemme (gratis Microsoft-stemmer via edge-tts)
+#   da-DK-JeppeNeural  = mand
+#   da-DK-ChristelNeural = kvinde
+stemme: da-DK-JeppeNeural
+tempo: "-4%"          # lidt roligere end normalt. Fx "-8%" eller "+0%"
+
+# Pauser i sekunder
+pause_mellem_historier: 1.5
+pause_nyt_afsnit: 3.0
+
+# Antal historier pr. afsnit og omtrentlig længde pr. historie (ord)
+afsnit:
+  danmark:     { titel: "Danmark",        historier: 5, ord: 170 }
+  tyskland:    { titel: "Tyskland",       historier: 4, ord: 160 }
+  verden:      { titel: "Verden",         historier: 5, ord: 150 }
+  oekonomi_eu: { titel: "Økonomi og EU",  historier: 3, ord: 150 }
+
+# ─────────────────────────────────────────────────────────────
+#  Gratis sprogmodeller – prøves i denne rækkefølge.
+#  Er en model optaget/udløbet, går den videre til den næste.
+#  Du behøver kun én nøgle (Gemini anbefales). Flere = mere robust.
+# ─────────────────────────────────────────────────────────────
+udbydere:
+  # "soeg": skriptet spørger selv udbyderen, hvilke modeller der findes lige nu,
+  # og vælger den nyeste, der matcher. Så knækker det ikke, når modeller skifter navn.
+  - navn: Gemini
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    noegle: GEMINI_API_KEY
+    soeg: [flash]
+    ekstra: { reasoning_effort: low }   # hurtigere svar; fjernes automatisk hvis modellen ikke kan
+  - navn: GitHub Models
+    base_url: https://models.github.ai/inference
+    noegle: GITHUB_MODELS_TOKEN          # sættes automatisk af GitHub – intet at gøre
+    modeller: [openai/gpt-4.1, openai/gpt-4.1-mini, openai/gpt-4o, openai/gpt-4o-mini]
+  - navn: Groq
+    base_url: https://api.groq.com/openai/v1
+    noegle: GROQ_API_KEY
+    soeg: [gpt-oss-120b, llama-3.3-70b, llama-4]
+  - navn: Mistral
+    base_url: https://api.mistral.ai/v1
+    noegle: MISTRAL_API_KEY
+    soeg: [mistral-medium, mistral-large, mistral-small]
+  - navn: OpenRouter
+    base_url: https://openrouter.ai/api/v1
+    noegle: OPENROUTER_API_KEY
+    soeg: [":free"]
+
+# KI-hensyn (robots.txt):
+#   false = overskrifter/teasere bruges, medmindre siden blokerer personlige KI-assistenter;
+#           hele artikler kun fra sider, der ikke har fravalgt KI overhovedet.  (standard)
+#   true  = sider, der har fravalgt KI på nogen måde, springes helt over.
+streng_ki_respekt: false
+
+# Maks. minutter til at skrive teksten (resten af tiden går til lyd og upload)
+tidsbudget_minutter: 22
+
+# ─────────────────────────────────────────────────────────────
+#  Nyhedskilder (officielle RSS-feeds; type: html = overskrifter fra forsiden).
+#  Skriptet respekterer hver sides robots.txt – også når en side
+#  har fravalgt KI. Sådanne kilder springes over og vises på siden.
+#  Virker en adresse ikke, kan du rette eller slette den her.
+# ─────────────────────────────────────────────────────────────
+feeds:
+  danmark:
+    - { navn: DR Politik,          url: "https://www.dr.dk/nyheder/service/feeds/politik" }
+    - { navn: DR Indland,          url: "https://www.dr.dk/nyheder/service/feeds/indland" }
+    - { navn: Politiken,           url: "https://politiken.dk/rss/senestenyt.rss" }
+    - { navn: Berlingske,          url: "https://www.berlingske.dk/content/rss" }
+    - { navn: Jyllands-Posten,     url: "https://jyllands-posten.dk/?service=rssfeed" }
+    - { navn: Information,         url: "https://www.information.dk/feed" }
+    - { navn: Altinget,            url: "https://www.altinget.dk/rss" }
+    - { navn: Kristeligt Dagblad,  url: "https://www.kristeligt-dagblad.dk/danmark", type: html }
+    - { navn: KNR,                 url: "https://knr.gl/da/nyheder", type: html }
+    - { navn: Sermitsiaq.AG,       url: "https://sermitsiaq.ag/", type: html }
+    - { navn: Kringvarp Føroya,    url: "https://kvf.fo/rss/tidindi" }
+    - { navn: Dimmalætting,        url: "https://www.dimma.fo/", type: html }
+    - { navn: Sosialurin,          url: "https://www.sosialurin.fo/", type: html }
+  tyskland:
+    - { navn: Tagesschau,          url: "https://www.tagesschau.de/index~rss2.xml" }
+    - { navn: ZDFheute,            url: "https://www.zdf.de/rss/zdf/nachrichten" }
+    - { navn: Deutschlandfunk,     url: "https://www.deutschlandfunk.de/nachrichten-100.rss" }
+    - { navn: Der Spiegel,         url: "https://www.spiegel.de/schlagzeilen/index.rss" }
+    - { navn: Die Zeit,            url: "https://newsfeed.zeit.de/index" }
+    - { navn: FAZ,                 url: "https://www.faz.net/rss/aktuell/" }
+    - { navn: Süddeutsche Zeitung, url: "https://rss.sueddeutsche.de/rss/Topthemen" }
+    - { navn: Die Welt,            url: "https://www.welt.de/feeds/latest.rss" }
+    - { navn: Handelsblatt,        url: "https://www.handelsblatt.com/contentexport/feed/schlagzeilen" }
+    - { navn: Correctiv,           url: "https://correctiv.org/feed/" }
+    - { navn: Euronews (DE),       url: "https://de.euronews.com/rss" }
+  verden:
+    - { navn: The Guardian,        url: "https://www.theguardian.com/world/rss" }
+    - { navn: BBC,                 url: "https://feeds.bbci.co.uk/news/world/rss.xml" }
+    - { navn: Euronews,            url: "https://www.euronews.com/rss" }
+    - { navn: Le Monde,            url: "https://www.lemonde.fr/en/rss/une.xml" }
+    - { navn: El País,             url: "https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada" }
+    - { navn: Der Standard,        url: "https://www.derstandard.at/rss/international" }
+    - { navn: SVT,                 url: "https://www.svt.se/nyheter/rss.xml" }
+    - { navn: NRK,                 url: "https://www.nrk.no/toppsaker.rss" }
+    - { navn: Klassekampen,        url: "https://klassekampen.no/rss" }
+    - { navn: Helsingin Sanomat,   url: "https://www.hs.fi/rss/tuoreimmat.xml" }
+  oekonomi_eu:
+    - { navn: Politico Europe,     url: "https://www.politico.eu/feed/" }
+    - { navn: Euractiv,            url: "https://www.euractiv.com/feed/" }
+    - { navn: Euronews Business,   url: "https://www.euronews.com/rss?level=vertical&name=business" }
+    - { navn: Financial Times,     url: "https://www.ft.com/rss/home" }
+    - { navn: The Economist,       url: "https://www.economist.com/finance-and-economics/rss.xml" }
+    - { navn: Børsen,              url: "https://borsen.dk/rss" }
+  forskning:
+    - { navn: Videnskab.dk,        url: "https://videnskab.dk/rss" }
+    - { navn: ScienceDaily,        url: "https://www.sciencedaily.com/rss/top/science.xml" }
+    - { navn: The Conversation,    url: "https://theconversation.com/europe/articles.atom" }

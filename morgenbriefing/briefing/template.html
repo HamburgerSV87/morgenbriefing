@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Morgenbriefing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--ground:#F3F5F7;--paper:#FFFFFF;--ink:#18222D;--muted:#5A6573;--rule:#DCE1E7;--accent:#A3263A;--accent-soft:#F4E3E6;--player:#18222D;--player-ink:#F3F5F7;--ok:#2E7D4F;--no:#9AA5B1}
+@media (prefers-color-scheme: dark){:root{--ground:#10161D;--paper:#171F28;--ink:#E6EAEE;--muted:#9AA5B1;--rule:#2A3440;--accent:#E0677B;--accent-soft:#2E1C22;--player:#222C37;--player-ink:#E6EAEE;--ok:#6BC28F;--no:#6B7683}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:"Literata",Georgia,serif;font-size:1.06rem;line-height:1.65;padding-inline:16px;padding-top:env(safe-area-inset-top,0px)}
+.wrap{max-width:44rem;margin:0 auto;padding-block:2.5rem 4rem}
+.label,.date,.player,nav,.sec h2,.src,footer,details{font-family:"IBM Plex Sans",system-ui,sans-serif}
+.label{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h1{font-size:clamp(2rem,6vw,2.8rem);line-height:1.1;margin:.3rem 0 .2rem;font-weight:600}
+.date{color:var(--muted);margin:0 0 1.5rem}
+.player{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--player);color:var(--player-ink);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.player .row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.85rem}
+.player audio{width:100%}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:1.25rem 0 0;font-size:.85rem}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--rule);background:var(--paper);padding:5px 11px;border-radius:999px}
+nav a:hover,nav a:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+.sec{margin-top:2.5rem;scroll-margin-top:120px}
+.sec h2{font-size:.85rem;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);border-bottom:2px solid var(--accent);padding-bottom:6px;margin:0 0 .5rem}
+article{padding-block:1rem;border-bottom:1px solid var(--rule)}
+article:last-child{border-bottom:0}
+article h3{font-size:1.15rem;line-height:1.35;margin:0 0 .5rem;font-weight:600;text-wrap:balance}
+article h3:empty{display:none}
+article p{margin:0 0 .55rem;max-width:65ch}
+.intro article{background:var(--accent-soft);border-radius:12px;padding:1rem 1.2rem;border:0}
+.src{font-size:.8rem;color:var(--muted)}
+.src a{color:var(--muted)}
+.src a:hover{color:var(--accent)}
+details{margin-top:3rem;font-size:.85rem;color:var(--muted)}
+summary{cursor:pointer;font-weight:600}
+table{border-collapse:collapse;width:100%;margin-top:.6rem}
+td{padding:4px 6px;border-bottom:1px solid var(--rule)}
+td.ok{color:var(--ok)} td.no{color:var(--no)}
+footer{margin-top:2rem;font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="label">Dagens briefing · Politik &amp; økonomi</div>
+  <h1>Morgenbriefing</h1>
+  <p class="date">{{DATO}}</p>
+  <div class="player" aria-label="Lydversion">
+    <div class="row"><strong>Lyt til briefingen</strong><span>ca. {{MIN}} min</span></div>
+    {{PLAYER}}
+  </div>
+  <nav aria-label="Afsnit">{{NAV}}</nav>
+  {{BODY}}
+  <details>
+    <summary>Om dagens briefing · kilder der virkede</summary>
+    <p>Skrevet af: {{MODEL}} · Stemme: {{STEMME}} · Lavet kl. {{TID}}</p>
+    <p>Kilder, der har fravalgt KI i deres robots.txt, bliver respekteret og sprunget over.</p>
+    <table>{{STATUS}}</table>
+  </details>
+  <footer>Opdateres hverdage om morgenen. Teksten er skrevet af en gratis sprogmodel ud fra nyhedskildernes egne RSS-feeds – tjek kilderne ved vigtige detaljer. Lyden er computergenereret.</footer>
+</div>
+</body>
+</html>

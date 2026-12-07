@@ -1,0 +1,6 @@
+requests>=2.31
+feedparser>=6.0
+pyyaml>=6.0
+edge-tts>=7.0
+trafilatura>=1.12
+piper-tts>=1.2
